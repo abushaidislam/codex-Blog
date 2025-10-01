@@ -157,12 +157,19 @@ const resolvers = {
 
   Mutation: {
     signup: async (_parent: unknown, args: { input: SignupInput }, context: Context) => {
-      const { username, email, name, password, dob } = args.input;
+      let { username, email, name, password, dob } = args.input;
+
+      username = username.trim().toLowerCase();
+      email = email.trim().toLowerCase();
+      name = name.trim();
 
       // Check if user already exists
       const existing = await context.prisma.user.findFirst({
         where: {
-          OR: [{ username }, { email }],
+          OR: [
+            { username: { equals: username, mode: 'insensitive' } },
+            { email: { equals: email, mode: 'insensitive' } },
+          ],
         },
       });
 
@@ -197,10 +204,15 @@ const resolvers = {
     login: async (_parent: unknown, args: { input: LoginInput }, context: Context) => {
       const { usernameOrEmail, password } = args.input;
 
+      const identifier = usernameOrEmail.trim();
+
       // Find user
       const user = await context.prisma.user.findFirst({
         where: {
-          OR: [{ username: usernameOrEmail }, { email: usernameOrEmail }],
+          OR: [
+            { username: { equals: identifier, mode: 'insensitive' } },
+            { email: { equals: identifier, mode: 'insensitive' } },
+          ],
         },
       });
 

@@ -42,7 +42,9 @@ export default function LoginPage() {
       );
 
       if (errors || !data) {
-        setError(errors?.[0]?.message || 'Login failed');
+        const raw = errors?.[0]?.message || 'Login failed';
+        const friendly = raw === 'Unexpected error.' ? 'Username or password is incorrect.' : raw;
+        setError(friendly);
         return;
       }
 

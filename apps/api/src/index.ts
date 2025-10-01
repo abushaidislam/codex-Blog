@@ -10,6 +10,7 @@ const yoga = createYoga({
   context: createContext,
   graphqlEndpoint: '/graphql',
   landingPage: true,
+  maskedErrors: process.env.NODE_ENV === 'production',
 });
 
 const server = createServer(yoga);
