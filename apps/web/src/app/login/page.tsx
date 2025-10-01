@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { gqlRequest } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,30 +23,26 @@ export default function LoginPage() {
     setError('');
 
     try {
-      const response = await fetch('http://localhost:4000/graphql', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: `
-            mutation Login($input: LoginInput!) {
-              login(input: $input) {
-                token
-                user {
-                  id
-                  username
-                  name
-                }
+      const { data, errors } = await gqlRequest<{
+        login: { token: string; user: { id: string; username: string; name: string } };
+      }>(
+        `
+          mutation Login($input: LoginInput!) {
+            login(input: $input) {
+              token
+              user {
+                id
+                username
+                name
               }
             }
-          `,
-          variables: { input: formData },
-        }),
-      });
+          }
+        `,
+        { input: formData }
+      );
 
-      const { data, errors } = await response.json();
-
-      if (errors) {
-        setError(errors[0].message);
+      if (errors || !data) {
+        setError(errors?.[0]?.message || 'Login failed');
         return;
       }
 
@@ -126,7 +123,7 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-6 text-center text-sm">
-            <span className="text-muted-foreground">Don't have an account? </span>
+            <span className="text-muted-foreground">Don&apos;t have an account? </span>
             <Link href="/signup" className="text-primary hover:underline font-medium">
               Sign up
             </Link>

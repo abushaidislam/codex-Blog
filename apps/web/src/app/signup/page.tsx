@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { gqlRequest } from '@/lib/api';
 
 type SignupForm = {
   username: string;
@@ -33,36 +34,29 @@ export default function SignupPage() {
     setError('');
 
     try {
-      const response = await fetch('http://localhost:4000/graphql', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: `
-            mutation Signup($input: SignupInput!) {
-              signup(input: $input) {
-                token
-                user { id username name }
-              }
+      const { data, errors } = await gqlRequest<{
+        signup: { token: string; user: { id: string; username: string; name: string } };
+      }>(
+        `
+          mutation Signup($input: SignupInput!) {
+            signup(input: $input) {
+              token
+              user { id username name }
             }
-          `,
-          variables: { input: formData },
-        }),
-      });
+          }
+        `,
+        { input: formData }
+      );
 
-      const { data, errors } = (await response.json()) as {
-        data?: { signup: { token: string; user: { id: string; username: string; name: string } } };
-        errors?: Array<{ message: string }>;
-      };
-
-      if (!response.ok || errors) {
+      if (errors || !data) {
         const msg = errors?.[0]?.message || 'Signup failed';
         setError(msg);
         return;
       }
 
       // Save token + user and redirect
-      localStorage.setItem('token', data!.signup.token);
-      localStorage.setItem('user', JSON.stringify(data!.signup.user));
+      localStorage.setItem('token', data.signup.token);
+      localStorage.setItem('user', JSON.stringify(data.signup.user));
       router.push('/');
     } catch (_err) {
       setError('Something went wrong. Please try again.');

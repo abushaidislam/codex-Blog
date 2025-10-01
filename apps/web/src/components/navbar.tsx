@@ -7,19 +7,33 @@ import { useEffect, useState } from 'react';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { gqlRequest } from '@/lib/api';
 
 export function Navbar() {
   const router = useRouter();
   const [user, setUser] = useState<{ username: string; name: string } | null>(null);
 
   useEffect(() => {
-    // Check if user is logged in
     const token = localStorage.getItem('token');
-    const userData = localStorage.getItem('user');
-
-    if (token && userData) {
-      setUser(JSON.parse(userData));
+    if (!token) {
+      setUser(null);
+      return;
     }
+
+    (async () => {
+      const { data, errors } = await gqlRequest<{
+        me: { id: string; username: string; name: string };
+      }>(`query { me { id username name } }`, undefined, { auth: true });
+
+      if (errors || !data?.me) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        setUser(null);
+      } else {
+        localStorage.setItem('user', JSON.stringify(data.me));
+        setUser({ username: data.me.username, name: data.me.name });
+      }
+    })();
   }, []);
 
   const handleLogout = () => {
