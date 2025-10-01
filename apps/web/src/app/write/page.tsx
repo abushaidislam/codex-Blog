@@ -1,10 +1,41 @@
+'use client';
+
 import { ArrowLeft, Eye, Image, Save } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 import { Navbar } from '@/components/navbar';
 import { Button } from '@/components/ui/button';
 
 export default function WritePage() {
+  const router = useRouter();
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        router.replace('/login?next=/write');
+        return;
+      }
+    } catch {
+      router.replace('/login?next=/write');
+      return;
+    }
+    setReady(true);
+  }, [router]);
+
+  if (!ready) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Navbar />
+        <div className="container mx-auto px-4 py-10">
+          <div className="text-sm text-muted-foreground">Checking authentication…</div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
