@@ -22,6 +22,12 @@ const typeDefs = /* GraphQL */ `
     me: User
     user(username: String!): User
     posts(limit: Int = 10, offset: Int = 0, status: PostStatus): [Post!]!
+    postsByUsername(
+      username: String!
+      limit: Int = 10
+      offset: Int = 0
+      status: PostStatus
+    ): [Post!]!
     post(id: ID!): Post
   }
 
@@ -147,6 +153,24 @@ const resolvers = {
       });
     },
 
+    postsByUsername: async (
+      _parent: unknown,
+      args: { username: string; limit: number; offset: number; status?: string },
+      context: Context
+    ) => {
+      const username = args.username.trim();
+      return context.prisma.post.findMany({
+        where: {
+          ...(args.status ? { status: args.status as PostStatus } : {}),
+          author: { username: { equals: username, mode: 'insensitive' } },
+        },
+        take: args.limit,
+        skip: args.offset,
+        orderBy: { publishedAt: 'desc' },
+        include: { author: true },
+      });
+    },
+
     post: async (_parent: unknown, args: { id: string }, context: Context) => {
       return context.prisma.post.findUnique({
         where: { id: args.id },
@@ -157,7 +181,8 @@ const resolvers = {
 
   Mutation: {
     signup: async (_parent: unknown, args: { input: SignupInput }, context: Context) => {
-      let { username, email, name, password, dob } = args.input;
+      let { username, email, name } = args.input;
+      const { password, dob } = args.input;
 
       username = username.trim().toLowerCase();
       email = email.trim().toLowerCase();

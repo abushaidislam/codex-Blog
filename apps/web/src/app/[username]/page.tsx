@@ -1,6 +1,7 @@
 import { Calendar } from 'lucide-react';
 
 import { Navbar } from '@/components/navbar';
+import { PostCard } from '@/components/post-card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { gqlRequest } from '@/lib/api';
@@ -55,6 +56,39 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
   );
 
   const user = data?.user;
+
+  const postsRes = await gqlRequest<{
+    postsByUsername: Array<{
+      id: string;
+      title: string;
+      summary: string;
+      coverImage: string | null;
+      readTime: number;
+      publishedAt: string | null;
+      likesCount: number;
+      commentsCount: number;
+      author: { id: string; name: string; username: string; avatarUrl: string | null };
+    }>;
+  }>(
+    `
+      query PostsByUser($username: String!, $limit: Int, $offset: Int, $status: PostStatus) {
+        postsByUsername(username: $username, limit: $limit, offset: $offset, status: $status) {
+          id
+          title
+          summary
+          coverImage
+          readTime
+          publishedAt
+          likesCount
+          commentsCount
+          author { id name username avatarUrl }
+        }
+      }
+    `,
+    { username, limit: 10, offset: 0, status: 'PUBLISHED' }
+  );
+
+  const posts = postsRes.data?.postsByUsername ?? [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -127,7 +161,31 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
 
           {/* Posts */}
           <div className="space-y-4">
-            <div className="text-sm text-muted-foreground">Posts list coming soon.</div>
+            {posts.length === 0 ? (
+              <div className="text-sm text-muted-foreground">No posts yet.</div>
+            ) : (
+              posts.map((p) => (
+                <PostCard
+                  key={p.id}
+                  post={{
+                    id: p.id,
+                    title: p.title,
+                    summary: p.summary,
+                    coverImage: p.coverImage,
+                    author: {
+                      id: p.author.id,
+                      name: p.author.name,
+                      username: p.author.username,
+                      avatarUrl: p.author.avatarUrl,
+                    },
+                    publishedAt: p.publishedAt ? new Date(p.publishedAt) : new Date(),
+                    likes: p.likesCount,
+                    comments: p.commentsCount,
+                    readTime: p.readTime,
+                  }}
+                />
+              ))
+            )}
           </div>
         </div>
       </div>
