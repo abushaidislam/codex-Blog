@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-bg: 255 255 255;
+    --color-fg: 17 24 39;
+    --color-muted: 241 245 249;
+    --color-muted-fg: 100 116 139;
+    --color-border: 226 232 240;
+    --color-input: 226 232 240;
+    --color-ring: 37 99 235;
+    --color-primary: 37 99 235;
+    --color-primary-fg: 255 255 255;
+    --color-secondary: 241 245 249;
+    --color-secondary-fg: 17 24 39;
+    --color-accent: 20 184 166;
+    --color-accent-fg: 255 255 255;
+    --radius: 1rem;
+  }
+
+  .dark {
+    --color-bg: 2 6 23;
+    --color-fg: 241 245 249;
+    --color-muted: 30 41 59;
+    --color-muted-fg: 148 163 184;
+    --color-border: 30 41 59;
+    --color-input: 30 41 59;
+    --color-ring: 59 130 246;
+    --color-primary: 59 130 246;
+    --color-primary-fg: 255 255 255;
+    --color-secondary: 30 41 59;
+    --color-secondary-fg: 241 245 249;
+    --color-accent: 45 212 191;
+    --color-accent-fg: 2 6 23;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-serif font-bold;
+  }
+}

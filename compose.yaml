@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: readoft-postgres
+    environment:
+      POSTGRES_USER: readoft
+      POSTGRES_PASSWORD: readoft_dev
+      POSTGRES_DB: readoft_blog
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U readoft']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  memcached:
+    image: memcached:1.6-alpine
+    container_name: readoft-memcached
+    ports:
+      - '11211:11211'
+    command: memcached -m 64
+
+  minio:
+    image: minio/minio:latest
+    container_name: readoft-minio
+    environment:
+      MINIO_ROOT_USER: readoft
+      MINIO_ROOT_PASSWORD: readoft_dev_secret
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: readoft-mailhog
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
+volumes:
+  postgres_data:
+  minio_data:

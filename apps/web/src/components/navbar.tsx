@@ -1,0 +1,143 @@
+'use client';
+
+import { Bell, LogOut, Menu, Pencil, Search } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+
+export function Navbar() {
+  const router = useRouter();
+  const [user, setUser] = useState<{ username: string; name: string } | null>(null);
+
+  useEffect(() => {
+    // Check if user is logged in
+    const token = localStorage.getItem('token');
+    const userData = localStorage.getItem('user');
+
+    if (token && userData) {
+      setUser(JSON.parse(userData));
+    }
+  }, []);
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setUser(null);
+    router.push('/');
+  };
+
+  return (
+    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="container mx-auto px-4">
+        <div className="flex h-16 items-center justify-between">
+          {/* Logo */}
+          <div className="flex items-center gap-6">
+            <Link href="/" className="flex items-center space-x-2">
+              <span className="text-2xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+                readoft.blog
+              </span>
+            </Link>
+          </div>
+
+          {/* Search Bar - Desktop */}
+          <div className="hidden md:flex flex-1 max-w-md mx-8">
+            <div className="relative w-full">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Search posts, authors..."
+                className="w-full h-10 pl-10 pr-4 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="icon" className="md:hidden">
+              <Search className="h-5 w-5" />
+            </Button>
+
+            {user ? (
+              <>
+                <Link href="/write">
+                  <Button variant="ghost" size="md" className="hidden md:flex gap-2">
+                    <Pencil className="h-4 w-4" />
+                    Write
+                  </Button>
+                </Link>
+
+                <Button variant="ghost" size="icon">
+                  <Bell className="h-5 w-5" />
+                </Button>
+
+                <div className="hidden md:flex items-center gap-2">
+                  <Link href={`/@${user.username}`}>
+                    <Avatar className="h-8 w-8 cursor-pointer">
+                      <AvatarImage src="" />
+                      <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                  </Link>
+                  <Button variant="ghost" size="icon" onClick={handleLogout} title="Logout">
+                    <LogOut className="h-5 w-5" />
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div className="hidden md:flex items-center gap-2">
+                <Button variant="outline" size="md" onClick={() => router.push('/login')}>
+                  Login
+                </Button>
+                <Button variant="primary" size="md" onClick={() => router.push('/signup')}>
+                  Sign Up
+                </Button>
+              </div>
+            )}
+
+            <Button variant="ghost" size="icon" className="md:hidden">
+              <Menu className="h-5 w-5" />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Bottom Nav */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-background border-t border-border">
+        <div className="flex items-center justify-around h-16">
+          <Button variant="ghost" size="icon">
+            <Search className="h-5 w-5" />
+          </Button>
+          {user ? (
+            <>
+              <Button variant="ghost" size="icon">
+                <Bell className="h-5 w-5" />
+              </Button>
+              <Link href="/write">
+                <Button variant="primary" size="icon" className="rounded-full">
+                  <Pencil className="h-5 w-5" />
+                </Button>
+              </Link>
+              <Link href={`/@${user.username}`}>
+                <Avatar className="h-8 w-8">
+                  <AvatarImage src="" />
+                  <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                </Avatar>
+              </Link>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" size="sm" onClick={() => router.push('/login')}>
+                Login
+              </Button>
+              <Button variant="primary" size="sm" onClick={() => router.push('/signup')}>
+                Sign Up
+              </Button>
+            </>
+          )}
+        </div>
+      </nav>
+    </header>
+  );
+}
