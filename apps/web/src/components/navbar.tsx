@@ -11,7 +11,22 @@ import { gqlRequest } from '@/lib/api';
 
 export function Navbar() {
   const router = useRouter();
-  const [user, setUser] = useState<{ username: string; name: string } | null>(null);
+  const [user, setUser] = useState<{ username: string; name: string } | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const token = localStorage.getItem('token');
+      const raw = localStorage.getItem('user');
+      if (token && raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.username && parsed?.name) {
+          return { username: parsed.username, name: parsed.name };
+        }
+      }
+    } catch {
+      // ignore JSON parse/storage errors
+    }
+    return null;
+  });
 
   useEffect(() => {
     const token = localStorage.getItem('token');
