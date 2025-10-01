@@ -8,6 +8,7 @@ import { formatNumber, formatRelativeTime } from '@/lib/utils';
 interface PostCardProps {
   post: {
     id: string;
+    slug: string;
     title: string;
     summary: string;
     coverImage: string | null;
@@ -25,11 +26,12 @@ interface PostCardProps {
 }
 
 export function PostCard({ post }: PostCardProps) {
-  const { title, summary, coverImage, author, publishedAt, likes, comments, readTime } = post;
+  const { title, summary, coverImage, author, publishedAt, likes, comments, readTime, slug } = post;
+
+  const postHref = `/@${author.username}/${slug}`;
 
   return (
     <article className="rounded-2xl border border-border bg-card shadow hover:shadow-md transition-shadow p-6">
-      {/* Author Info */}
       <div className="flex items-center gap-3 mb-4">
         <Link href={`/@${author.username}`}>
           <Avatar className="h-10 w-10">
@@ -49,14 +51,13 @@ export function PostCard({ post }: PostCardProps) {
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <time>{formatRelativeTime(publishedAt)}</time>
-            <span>·</span>
+            <span>•</span>
             <span>{readTime} min read</span>
           </div>
         </div>
       </div>
 
-      {/* Content */}
-      <Link href={`/@${author.username}/${post.id}`} className="block space-y-3">
+      <Link href={postHref} className="block space-y-3">
         {coverImage && (
           <div className="aspect-video rounded-xl overflow-hidden bg-muted">
             <img src={coverImage} alt={title} className="w-full h-full object-cover" />
@@ -70,7 +71,6 @@ export function PostCard({ post }: PostCardProps) {
         <p className="text-muted-foreground line-clamp-2">{summary}</p>
       </Link>
 
-      {/* Actions */}
       <div className="flex items-center gap-6 mt-4 pt-4 border-t border-border">
         <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground">
           <Heart className="h-4 w-4" />

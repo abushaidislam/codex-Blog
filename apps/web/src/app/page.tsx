@@ -3,10 +3,10 @@ import { PostCard } from '@/components/post-card';
 import { UserBadge } from '@/components/user-badge';
 
 export default function HomePage() {
-  // Mock data for demo
   const mockPosts = [
     {
-      id: '1',
+      id: 'post-1',
+      slug: 'getting-started-with-typescript',
       title: 'Getting Started with TypeScript',
       summary:
         'Learn the fundamentals of TypeScript and how it can improve your JavaScript development workflow.',
@@ -23,7 +23,8 @@ export default function HomePage() {
       readTime: 6,
     },
     {
-      id: '2',
+      id: 'post-2',
+      slug: 'modern-react-patterns',
       title: 'Modern React Patterns',
       summary:
         'Explore the latest patterns and best practices for building scalable React applications in 2025.',
@@ -53,7 +54,6 @@ export default function HomePage() {
 
       <div className="container mx-auto px-4 py-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Main Content */}
           <main className="lg:col-span-8">
             <div className="space-y-6">
               <div className="flex items-center justify-between">
@@ -68,10 +68,8 @@ export default function HomePage() {
             </div>
           </main>
 
-          {/* Sidebar */}
           <aside className="hidden lg:block lg:col-span-4">
             <div className="sticky top-20 space-y-6">
-              {/* Who to Follow */}
               <div className="rounded-2xl border border-border bg-card p-6">
                 <h2 className="text-lg font-semibold mb-4">Who to Follow</h2>
                 <div className="space-y-4">
@@ -81,7 +79,6 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Trending Topics */}
               <div className="rounded-2xl border border-border bg-card p-6">
                 <h2 className="text-lg font-semibold mb-4">Trending Topics</h2>
                 <div className="space-y-3">

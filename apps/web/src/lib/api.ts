@@ -2,10 +2,15 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000
 
 type GraphQLError = { message: string };
 
+type GraphQLRequestOptions = {
+  auth?: boolean;
+  cache?: RequestCache;
+};
+
 export async function gqlRequest<T = unknown>(
   query: string,
   variables?: Record<string, unknown>,
-  options?: { auth?: boolean }
+  options?: GraphQLRequestOptions
 ): Promise<{ data?: T; errors?: GraphQLError[] }> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 
@@ -22,6 +27,8 @@ export async function gqlRequest<T = unknown>(
     method: 'POST',
     headers,
     body: JSON.stringify({ query, variables }),
+    cache: options?.cache ?? 'no-store',
+    next: { revalidate: 0 },
   });
 
   return resp.json();

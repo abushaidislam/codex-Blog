@@ -12,28 +12,45 @@ interface ProfilePageProps {
   };
 }
 
+type UserQuery = {
+  user: {
+    id: string;
+    username: string;
+    name: string;
+    bio?: string | null;
+    avatarUrl?: string | null;
+    coverUrl?: string | null;
+    verified: boolean;
+    role: string;
+    createdAt: string;
+    followersCount: number;
+    followingCount: number;
+    postsCount: number;
+  } | null;
+};
+
+type UserPostsQuery = {
+  postsByUsername: Array<{
+    id: string;
+    slug: string;
+    title: string;
+    summary: string;
+    coverImage: string | null;
+    readTime: number;
+    publishedAt: string | null;
+    likesCount: number;
+    commentsCount: number;
+    author: { id: string; name: string; username: string; avatarUrl: string | null };
+  }>;
+};
+
 export default async function ProfilePage({ params }: ProfilePageProps) {
   const routeParam = String(params.username || '');
   const decoded = decodeURIComponent(routeParam);
   const cleaned = decoded.startsWith('@') ? decoded.slice(1) : decoded;
   const username = cleaned.trim().toLowerCase();
 
-  const { data } = await gqlRequest<{
-    user: {
-      id: string;
-      username: string;
-      name: string;
-      bio?: string | null;
-      avatarUrl?: string | null;
-      coverUrl?: string | null;
-      verified: boolean;
-      role: string;
-      createdAt: string;
-      followersCount: number;
-      followingCount: number;
-      postsCount: number;
-    } | null;
-  }>(
+  const { data: userData } = await gqlRequest<UserQuery>(
     `
       query UserProfile($username: String!) {
         user(username: $username) {
@@ -55,25 +72,14 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
     { username }
   );
 
-  const user = data?.user;
+  const user = userData?.user;
 
-  const postsRes = await gqlRequest<{
-    postsByUsername: Array<{
-      id: string;
-      title: string;
-      summary: string;
-      coverImage: string | null;
-      readTime: number;
-      publishedAt: string | null;
-      likesCount: number;
-      commentsCount: number;
-      author: { id: string; name: string; username: string; avatarUrl: string | null };
-    }>;
-  }>(
+  const postsResponse = await gqlRequest<UserPostsQuery>(
     `
       query PostsByUser($username: String!, $limit: Int, $offset: Int, $status: PostStatus) {
         postsByUsername(username: $username, limit: $limit, offset: $offset, status: $status) {
           id
+          slug
           title
           summary
           coverImage
@@ -88,7 +94,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
     { username, limit: 10, offset: 0, status: 'PUBLISHED' }
   );
 
-  const posts = postsRes.data?.postsByUsername ?? [];
+  const posts = postsResponse.data?.postsByUsername ?? [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -96,10 +102,8 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
 
       <div className="container mx-auto px-4 py-6 max-w-4xl">
         <div className="space-y-6">
-          {/* Cover Image */}
           <div className="w-full h-48 bg-gradient-to-r from-primary to-accent rounded-2xl" />
 
-          {/* Profile Header */}
           <div className="relative">
             <div className="flex flex-col md:flex-row md:items-end gap-4 -mt-20 md:-mt-16">
               <Avatar className="h-32 w-32 border-4 border-background">
@@ -117,7 +121,6 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
               </Button>
             </div>
 
-            {/* Bio */}
             <div className="mt-4 space-y-3">
               {user?.bio && <p className="text-foreground">{user.bio}</p>}
 
@@ -130,7 +133,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
                         month: 'long',
                         year: 'numeric',
                       })
-                    : '—'}
+                    : '-'}
                 </span>
               </div>
 
@@ -147,11 +150,10 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
             </div>
           </div>
 
-          {/* Tabs */}
           <div className="border-b border-border">
             <nav className="flex gap-8">
               <button className="py-4 border-b-2 border-primary font-semibold">
-                Posts ({user?.postsCount ?? 0})
+                Posts ({user?.postsCount ?? posts.length})
               </button>
               <button className="py-4 border-b-2 border-transparent text-muted-foreground hover:text-foreground">
                 About
@@ -159,7 +161,6 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
             </nav>
           </div>
 
-          {/* Posts */}
           <div className="space-y-4">
             {posts.length === 0 ? (
               <div className="text-sm text-muted-foreground">No posts yet.</div>
@@ -169,6 +170,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
                   key={p.id}
                   post={{
                     id: p.id,
+                    slug: p.slug,
                     title: p.title,
                     summary: p.summary,
                     coverImage: p.coverImage,
