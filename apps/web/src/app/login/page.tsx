@@ -2,7 +2,7 @@
 
 import { Lock, Mail } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { gqlRequest } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
+  const search = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [formData, setFormData] = useState({
@@ -52,8 +53,18 @@ export default function LoginPage() {
       localStorage.setItem('token', data.login.token);
       localStorage.setItem('user', JSON.stringify(data.login.user));
 
-      // Redirect to home
-      router.push('/');
+      // Redirect
+      const next = search?.get('next');
+      if (next) {
+        try {
+          const d = decodeURIComponent(next);
+          router.push(d.startsWith('/') ? d : '/');
+        } catch {
+          router.push('/');
+        }
+      } else {
+        router.push('/');
+      }
     } catch (err) {
       setError('Something went wrong. Please try again.');
     } finally {
