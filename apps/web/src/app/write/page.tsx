@@ -1,16 +1,29 @@
 'use client';
 
-import { ArrowLeft, Eye, Image, Save } from 'lucide-react';
+import { ArrowLeft, Eye, Loader2, Save } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Navbar } from '@/components/navbar';
 import { Button } from '@/components/ui/button';
+import { gqlRequest } from '@/lib/api';
 
 export default function WritePage() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
+  const [formData, setFormData] = useState({
+    title: '',
+    summary: '',
+    content: '',
+    coverImage: '',
+  });
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof typeof formData, string>>>(
+    {}
+  );
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [loadingAction, setLoadingAction] = useState<'draft' | 'publish' | null>(null);
 
   useEffect(() => {
     try {
@@ -26,23 +39,103 @@ export default function WritePage() {
     setReady(true);
   }, [router]);
 
+  const validate = useMemo(
+    () => (data: typeof formData) => {
+      const errs: Partial<Record<keyof typeof formData, string>> = {};
+      if (data.title.trim().length < 5) {
+        errs.title = 'Title must be at least 5 characters';
+      }
+      if (data.summary.trim().length < 20) {
+        errs.summary = 'Summary must be at least 20 characters';
+      }
+      if (data.content.trim().length < 50) {
+        errs.content = 'Content must be at least 50 characters';
+      }
+      if (data.coverImage && !/^https?:\/\//i.test(data.coverImage.trim())) {
+        errs.coverImage = 'Cover image must be a valid URL (or leave blank)';
+      }
+      return errs;
+    },
+    []
+  );
+
+  const handleSubmit = async (status: 'DRAFT' | 'PUBLISHED') => {
+    setError('');
+    setSuccess('');
+    const errs = validate(formData);
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      setError('Please fix the highlighted fields.');
+      return;
+    }
+
+    setLoadingAction(status === 'PUBLISHED' ? 'publish' : 'draft');
+    try {
+      const { data, errors } = await gqlRequest<{
+        createPost: {
+          id: string;
+          slug: string;
+          status: string;
+          author: { username: string };
+        };
+      }>(
+        `
+          mutation CreatePost($input: CreatePostInput!) {
+            createPost(input: $input) {
+              id
+              slug
+              status
+              author { username }
+            }
+          }
+        `,
+        {
+          input: {
+            title: formData.title.trim(),
+            summary: formData.summary.trim(),
+            content: formData.content.trim(),
+            coverImage: formData.coverImage.trim() || null,
+            status,
+          },
+        },
+        { auth: true }
+      );
+
+      if (errors || !data) {
+        const message = errors?.[0]?.message || 'Unable to create post';
+        setError(message);
+        return;
+      }
+
+      const target = `/@${data.createPost.author.username}/${data.createPost.slug}`;
+      setSuccess(
+        status === 'PUBLISHED' ? 'Post published! Redirecting�' : 'Draft saved! Redirecting�'
+      );
+      setTimeout(() => router.push(target), 800);
+    } catch {
+      setError('Something went wrong while creating the post. Please try again.');
+    } finally {
+      setLoadingAction(null);
+    }
+  };
+
   if (!ready) {
     return (
       <div className="min-h-screen bg-background">
         <Navbar />
         <div className="container mx-auto px-4 py-10">
-          <div className="text-sm text-muted-foreground">Checking authentication…</div>
+          <div className="text-sm text-muted-foreground">Checking authentication�</div>
         </div>
       </div>
     );
   }
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
 
       <div className="container mx-auto px-4 py-6 max-w-4xl">
         <div className="space-y-6">
-          {/* Header */}
           <div className="flex items-center justify-between">
             <Link href="/">
               <Button variant="ghost" size="sm" className="gap-2">
@@ -52,45 +145,100 @@ export default function WritePage() {
             </Link>
 
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" className="gap-2">
+              <Button variant="outline" size="sm" className="gap-2" type="button" disabled>
                 <Eye className="h-4 w-4" />
                 Preview
               </Button>
-              <Button variant="outline" size="sm" className="gap-2">
-                <Save className="h-4 w-4" />
-                Save Draft
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                onClick={() => handleSubmit('DRAFT')}
+                disabled={loadingAction !== null}
+              >
+                {loadingAction === 'draft' ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saving�
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    Save Draft
+                  </>
+                )}
               </Button>
-              <Button variant="primary" size="sm">
-                Publish
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                className="gap-2"
+                onClick={() => handleSubmit('PUBLISHED')}
+                disabled={loadingAction !== null}
+              >
+                {loadingAction === 'publish' ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Publishing�
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    Publish
+                  </>
+                )}
               </Button>
             </div>
           </div>
 
-          {/* Editor */}
           <div className="rounded-2xl border border-border bg-card p-8 space-y-6">
-            {/* Title */}
+            {error && (
+              <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-600">
+                {error}
+              </div>
+            )}
+            {success && (
+              <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600">
+                {success}
+              </div>
+            )}
+
             <input
               type="text"
               placeholder="Post title..."
               className="w-full text-4xl font-bold font-serif bg-transparent border-none outline-none placeholder:text-muted-foreground"
+              value={formData.title}
+              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
             />
+            {fieldErrors.title && <p className="text-xs text-red-500">{fieldErrors.title}</p>}
 
-            {/* Cover Image */}
-            <div className="border-2 border-dashed border-border rounded-xl p-8 text-center hover:border-primary transition-colors cursor-pointer">
-              <Image className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
-              <p className="text-sm text-muted-foreground">
-                Click to upload cover image (1200×630 recommended, max 10MB)
-              </p>
+            <div className="space-y-2">
+              <label htmlFor="coverImage" className="text-sm font-medium">
+                Cover image URL (optional)
+              </label>
+              <input
+                id="coverImage"
+                type="url"
+                placeholder="https://example.com/cover.jpg"
+                className="w-full rounded-lg border border-border bg-background px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                value={formData.coverImage}
+                onChange={(e) => setFormData({ ...formData, coverImage: e.target.value })}
+              />
+              {fieldErrors.coverImage && (
+                <p className="text-xs text-red-500">{fieldErrors.coverImage}</p>
+              )}
             </div>
 
-            {/* Summary */}
             <textarea
               placeholder="Write a brief summary..."
               className="w-full text-lg bg-transparent border border-border rounded-lg p-4 outline-none focus:ring-2 focus:ring-ring placeholder:text-muted-foreground resize-none"
               rows={3}
+              value={formData.summary}
+              onChange={(e) => setFormData({ ...formData, summary: e.target.value })}
             />
+            {fieldErrors.summary && <p className="text-xs text-red-500">{fieldErrors.summary}</p>}
 
-            {/* Content Editor */}
             <div className="space-y-4">
               <div className="flex items-center gap-2 pb-3 border-b border-border">
                 <Button variant="ghost" size="sm" title="Bold">
@@ -125,7 +273,10 @@ export default function WritePage() {
               <textarea
                 placeholder="Start writing your story..."
                 className="w-full min-h-[500px] text-lg font-serif leading-relaxed bg-transparent border-none outline-none placeholder:text-muted-foreground resize-none"
+                value={formData.content}
+                onChange={(e) => setFormData({ ...formData, content: e.target.value })}
               />
+              {fieldErrors.content && <p className="text-xs text-red-500">{fieldErrors.content}</p>}
             </div>
           </div>
         </div>
