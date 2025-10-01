@@ -13,7 +13,14 @@ type SignupForm = {
   email: string;
   name: string;
   password: string;
-  dob: string; // YYYY-MM-DD
+  dob: string;
+};
+
+type SignupResponse = {
+  signup: {
+    token: string;
+    user: { id: string; username: string; name: string; role: string };
+  };
 };
 
 export default function SignupPage() {
@@ -28,7 +35,6 @@ export default function SignupPage() {
     password: '',
     dob: '',
   });
-
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof SignupForm, string>>>({});
 
   const nextPath = useMemo(() => {
@@ -96,14 +102,12 @@ export default function SignupPage() {
         return;
       }
 
-      const { data, errors } = await gqlRequest<{
-        signup: { token: string; user: { id: string; username: string; name: string } };
-      }>(
+      const { data, errors } = await gqlRequest<SignupResponse>(
         `
           mutation Signup($input: SignupInput!) {
             signup(input: $input) {
               token
-              user { id username name }
+              user { id username name role }
             }
           }
         `,
@@ -120,11 +124,10 @@ export default function SignupPage() {
         return;
       }
 
-      // Save token + user and redirect
       localStorage.setItem('token', data.signup.token);
       localStorage.setItem('user', JSON.stringify(data.signup.user));
       router.push(nextPath);
-    } catch (_err) {
+    } catch {
       setError('Something went wrong. Please try again.');
     } finally {
       setLoading(false);
@@ -250,7 +253,7 @@ export default function SignupPage() {
             </div>
 
             <Button type="submit" variant="primary" className="w-full" disabled={loading}>
-              {loading ? 'Creating account…' : 'Create account'}
+              {loading ? 'Creating account�' : 'Create account'}
             </Button>
           </form>
 

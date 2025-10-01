@@ -8,6 +8,13 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { gqlRequest } from '@/lib/api';
 
+type LoginResponse = {
+  login: {
+    token: string;
+    user: { id: string; username: string; name: string; role: string };
+  };
+};
+
 export default function LoginPage() {
   const router = useRouter();
   const search = useSearchParams();
@@ -24,9 +31,7 @@ export default function LoginPage() {
     setError('');
 
     try {
-      const { data, errors } = await gqlRequest<{
-        login: { token: string; user: { id: string; username: string; name: string } };
-      }>(
+      const { data, errors } = await gqlRequest<LoginResponse>(
         `
           mutation Login($input: LoginInput!) {
             login(input: $input) {
@@ -35,6 +40,7 @@ export default function LoginPage() {
                 id
                 username
                 name
+                role
               }
             }
           }
@@ -49,23 +55,21 @@ export default function LoginPage() {
         return;
       }
 
-      // Save token
       localStorage.setItem('token', data.login.token);
       localStorage.setItem('user', JSON.stringify(data.login.user));
 
-      // Redirect
       const next = search?.get('next');
       if (next) {
         try {
-          const d = decodeURIComponent(next);
-          router.push(d.startsWith('/') ? d : '/');
+          const decoded = decodeURIComponent(next);
+          router.push(decoded.startsWith('/') ? decoded : '/');
         } catch {
           router.push('/');
         }
       } else {
         router.push('/');
       }
-    } catch (err) {
+    } catch {
       setError('Something went wrong. Please try again.');
     } finally {
       setLoading(false);
@@ -75,7 +79,6 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
       <div className="w-full max-w-md space-y-8">
-        {/* Logo */}
         <div className="text-center">
           <Link href="/" className="inline-block">
             <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
@@ -85,7 +88,6 @@ export default function LoginPage() {
           <p className="mt-2 text-muted-foreground">Welcome back! Please login to your account</p>
         </div>
 
-        {/* Form */}
         <div className="rounded-2xl border border-border bg-card p-8 shadow-lg">
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
@@ -125,7 +127,7 @@ export default function LoginPage() {
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   className="w-full h-12 pl-11 pr-4 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="••••••••"
+                  placeholder="Strong password"
                 />
               </div>
             </div>
@@ -143,7 +145,6 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Test Credentials */}
         <div className="text-center text-sm text-muted-foreground bg-muted/50 rounded-lg p-4">
           <p className="font-medium mb-2">Test Accounts:</p>
           <p>

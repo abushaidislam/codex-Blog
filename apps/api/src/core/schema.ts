@@ -264,6 +264,15 @@ const resolvers = {
     createPost: async (_parent: unknown, args: { input: CreatePostInput }, context: Context) => {
       if (!context.currentUser) throw new Error('Unauthorized');
 
+      const author = await context.prisma.user.findUnique({
+        where: { id: context.currentUser.id },
+        select: { role: true },
+      });
+
+      if (!author || (author.role !== 'AUTHOR' && author.role !== 'ADMIN')) {
+        throw new Error('You must be an author to create posts');
+      }
+
       const slug = args.input.title
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')

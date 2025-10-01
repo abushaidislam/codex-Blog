@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Eye, Loader2, Save } from 'lucide-react';
+import { ArrowLeft, Loader2, Save } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -9,39 +9,87 @@ import { Navbar } from '@/components/navbar';
 import { Button } from '@/components/ui/button';
 import { gqlRequest } from '@/lib/api';
 
+type MeForWriteResponse = {
+  me: {
+    id: string;
+    username: string;
+    role: string;
+  };
+};
+
+type CreatePostResponse = {
+  createPost: {
+    id: string;
+    slug: string;
+    status: string;
+    author: { username: string };
+  };
+};
+
+type FormDataState = {
+  title: string;
+  summary: string;
+  content: string;
+  coverImage: string;
+};
+
+function canWrite(role: string) {
+  return role === 'AUTHOR' || role === 'ADMIN';
+}
+
 export default function WritePage() {
   const router = useRouter();
-  const [ready, setReady] = useState(false);
-  const [formData, setFormData] = useState({
+  const [authState, setAuthState] = useState<'checking' | 'authorized' | 'forbidden'>('checking');
+  const [formData, setFormData] = useState<FormDataState>({
     title: '',
     summary: '',
     content: '',
     coverImage: '',
   });
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof typeof formData, string>>>(
-    {}
-  );
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof FormDataState, string>>>({});
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loadingAction, setLoadingAction] = useState<'draft' | 'publish' | null>(null);
 
   useEffect(() => {
-    try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        router.replace('/login?next=/write');
-        return;
-      }
-    } catch {
+    const token = localStorage.getItem('token');
+    if (!token) {
       router.replace('/login?next=/write');
       return;
     }
-    setReady(true);
+
+    (async () => {
+      const { data, errors } = await gqlRequest<MeForWriteResponse>(
+        `query MeForWrite {
+          me {
+            id
+            username
+            role
+          }
+        }`,
+        undefined,
+        { auth: true }
+      );
+
+      if (errors || !data?.me) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        router.replace('/login?next=/write');
+        return;
+      }
+
+      if (!canWrite(data.me.role)) {
+        setAuthState('forbidden');
+        return;
+      }
+
+      setAuthState('authorized');
+    })();
   }, [router]);
 
   const validate = useMemo(
-    () => (data: typeof formData) => {
-      const errs: Partial<Record<keyof typeof formData, string>> = {};
+    () => (data: FormDataState) => {
+      const errs: Partial<Record<keyof FormDataState, string>> = {};
       if (data.title.trim().length < 5) {
         errs.title = 'Title must be at least 5 characters';
       }
@@ -60,6 +108,8 @@ export default function WritePage() {
   );
 
   const handleSubmit = async (status: 'DRAFT' | 'PUBLISHED') => {
+    if (authState !== 'authorized') return;
+
     setError('');
     setSuccess('');
     const errs = validate(formData);
@@ -71,14 +121,7 @@ export default function WritePage() {
 
     setLoadingAction(status === 'PUBLISHED' ? 'publish' : 'draft');
     try {
-      const { data, errors } = await gqlRequest<{
-        createPost: {
-          id: string;
-          slug: string;
-          status: string;
-          author: { username: string };
-        };
-      }>(
+      const { data, errors } = await gqlRequest<CreatePostResponse>(
         `
           mutation CreatePost($input: CreatePostInput!) {
             createPost(input: $input) {
@@ -119,12 +162,35 @@ export default function WritePage() {
     }
   };
 
-  if (!ready) {
+  if (authState === 'checking') {
     return (
       <div className="min-h-screen bg-background">
         <Navbar />
         <div className="container mx-auto px-4 py-10">
-          <div className="text-sm text-muted-foreground">Checking authentication�</div>
+          <div className="text-sm text-muted-foreground">Checking author access�</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (authState === 'forbidden') {
+    return (
+      <div className="min-h-screen bg-background">
+        <Navbar />
+        <div className="container mx-auto max-w-xl px-4 py-20 text-center space-y-6">
+          <h2 className="text-3xl font-semibold">You need author access</h2>
+          <p className="text-muted-foreground">
+            The write studio is available only to approved authors. Please contact the admin team or
+            request an upgrade before publishing posts.
+          </p>
+          <div className="flex items-center justify-center gap-3">
+            <Button variant="outline" onClick={() => router.push('/')}>
+              Go home
+            </Button>
+            <Button variant="primary" onClick={() => router.push('/apply')}>
+              Request access
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -146,7 +212,6 @@ export default function WritePage() {
 
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm" className="gap-2" type="button" disabled>
-                <Eye className="h-4 w-4" />
                 Preview
               </Button>
               <Button
@@ -159,13 +224,11 @@ export default function WritePage() {
               >
                 {loadingAction === 'draft' ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Saving�
+                    <Loader2 className="h-4 w-4 animate-spin" /> Saving�
                   </>
                 ) : (
                   <>
-                    <Save className="h-4 w-4" />
-                    Save Draft
+                    <Save className="h-4 w-4" /> Save Draft
                   </>
                 )}
               </Button>
@@ -179,13 +242,11 @@ export default function WritePage() {
               >
                 {loadingAction === 'publish' ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Publishing�
+                    <Loader2 className="h-4 w-4 animate-spin" /> Publishing�
                   </>
                 ) : (
                   <>
-                    <Save className="h-4 w-4" />
-                    Publish
+                    <Save className="h-4 w-4" /> Publish
                   </>
                 )}
               </Button>
