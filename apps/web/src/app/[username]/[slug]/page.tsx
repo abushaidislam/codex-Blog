@@ -13,7 +13,9 @@ interface PostPageProps {
 }
 
 export default function PostPage({ params }: PostPageProps) {
-  const username = params.username.replace('@', '');
+  const routeParam = String(params.username || '');
+  const decoded = decodeURIComponent(routeParam);
+  const username = (decoded.startsWith('@') ? decoded.slice(1) : decoded).trim().toLowerCase();
 
   // Mock post data
   const post = {

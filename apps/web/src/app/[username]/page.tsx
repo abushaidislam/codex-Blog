@@ -12,7 +12,10 @@ interface ProfilePageProps {
 }
 
 export default async function ProfilePage({ params }: ProfilePageProps) {
-  const username = params.username.replace('@', '').trim().toLowerCase();
+  const routeParam = String(params.username || '');
+  const decoded = decodeURIComponent(routeParam);
+  const cleaned = decoded.startsWith('@') ? decoded.slice(1) : decoded;
+  const username = cleaned.trim().toLowerCase();
 
   const { data } = await gqlRequest<{
     user: {
